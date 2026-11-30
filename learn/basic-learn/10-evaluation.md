@@ -99,23 +99,6 @@ flowchart TD
 
 同样重要的是隔离级别。hidden 测试是"约定级隐藏"，不是对抗性 sandbox。它能防止配置绕过和无意污染，挡不住一个刻意去找测试文件的 agent。真实的安全评测要看 `security` 套件，而它测量的也是"有没有泄露"，不是"能不能防住恶意模型"。
 
-## PR CI 不跑模型
-
-最后一条工程约定：PR 的 CI 只跑单元测试和静态检查，不调用模型。live 测试、smoke、heldout、security、recovery 全部手动。
-
-原因很实际：慢、要钱、结果有随机性。把它们放进每次 PR，会让 CI 又慢又贵还不稳定。
-
-所以改完代码后，本地至少跑：
-
-```bash
-uv run ruff check .
-uv run ruff format --check .
-uv run mypy src
-uv run pytest -q --cov=minicode --cov-report=term-missing
-```
-
-需要回归数据时，再加 `uv run minicode eval --baseline full --json ...`，并且明确这是手动行为。
-
 ## 加一个新任务
 
 如果要扩展 smoke 或 heldout，流程在 `evals/README.md` 里有六步。这里说几条容易踩的经验。
@@ -151,6 +134,23 @@ uv run pytest -q --cov=minicode --cov-report=term-missing
 最后看成本。token 涨了但通过率没涨，通常意味着上下文被无谓地撑大，比如读了不该读的大文件。
 
 这三步不需要重跑，报告里都有。真正需要重跑的是"确认原因"那一步：挑一个失败任务，用 `--task` 单跑，加 `--keep` 保留 workspace 和 trace，然后看它到底做了什么。
+
+## PR CI 不跑模型
+
+最后一条工程约定：PR 的 CI 只跑单元测试和静态检查，不调用模型。live 测试、smoke、heldout、security、recovery 全部手动。
+
+原因很实际：慢、要钱、结果有随机性。把它们放进每次 PR，会让 CI 又慢又贵还不稳定。
+
+所以改完代码后，本地至少跑：
+
+```bash
+uv run ruff check .
+uv run ruff format --check .
+uv run mypy src
+uv run pytest -q --cov=minicode --cov-report=term-missing
+```
+
+需要回归数据时，再加 `uv run minicode eval --baseline full --json ...`，并且明确这是手动行为。
 
 ## 小结
 

@@ -82,7 +82,7 @@ Blocked by permission policy: writes are disabled (/src/app.py)
 
 ## 一个真实的泄露路径
 
-第五篇开头说读取没有门控。结合第四篇的 key 讨论，这里有一条完整的路径值得走一遍。
+前面说过，读取没有门控。结合第四篇的 key 讨论，这里有一条完整的路径值得走一遍。
 
 1. 你把 `DEEPSEEK_API_KEY` 写进工作区的 `.env`。
 2. 某次任务里，你让 agent"检查一下环境配置"。

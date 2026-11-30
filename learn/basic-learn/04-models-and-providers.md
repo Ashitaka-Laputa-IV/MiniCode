@@ -58,6 +58,8 @@ return ChatOpenAI(
 uv run minicode --model opencode-go:deepseek-v4.1-flash "review this change"
 ```
 
+`resolve_chat_model()` 的返回类型是 `str | BaseChatModel`：能原样交给 LangChain 的就返回字符串，`opencode-go` 则返回构造好的对象。所以 `build_agent(model=...)` 也接受你自己构造的模型实例，跳过解析。评测里的 `deepagents-default` 基线就是直接调用 `create_deep_agent(model=resolve_chat_model(model))`，把解析结果交给 harness。
+
 ## key 的三处边界
 
 这是本篇最重要的部分。key 的处理分散在三个地方，每个地方管一件事，混在一起就容易得出错误结论。
@@ -85,13 +87,7 @@ uv run minicode --model opencode-go:deepseek-v4.1-flash "review this change"
 
 注意 `print_error()` 对第一类做了识别：只要异常文本里出现 `api key`、`authentication`、`unauthorized` 之类的词，就会打印一句更友好的提示，而不是把原始堆栈甩给你。
 
-## 关于模型对象
-
-`resolve_chat_model()` 的返回类型是 `str | BaseChatModel`。这个设计让 `build_agent()` 同时支持两种用法。
-
-传字符串是最常见的：配置文件、命令行、环境变量都是字符串。传对象是给程序化调用准备的：你在自己的脚本里构造好一个模型实例，直接塞进 `build_agent(model=my_model, ...)`，跳过解析。
-
-评测代码用的仍是字符串，但它显式走了一遍解析：`src/minicode/evals/worker.py` 里的 `deepagents-default` 基线调用 `create_deep_agent(model=resolve_chat_model(model))`，把字符串（或者在 `opencode-go` 情况下构造好的对象）直接交给 harness。这样评测可以精确指定模型，而不依赖环境变量。
+另外，MiniCode 自己不实现重试；网络错误和限流怎么处理，取决于 provider 客户端。遇到"配置写了却不生效"，先确认 base URL 类变量是不是被 `.env` 加载器忽略了——它有意不认这些变量。
 
 ## 名字里没有冒号会怎样
 
@@ -140,14 +136,6 @@ DEEPSEEK_API_KEY=sk-other uv run minicode "compare two approaches"
 **推理内容。** 有些模型会带 reasoning 或 thinking 块。`reasoning_text()` 会从 `content_blocks` 里提取，也兼容 `additional_kwargs.reasoning_content` 这种较老的形状。提取出来的内容只在 stderr 打印，不进入最终回答。
 
 这个分层解释了一个常见疑问："为什么模型说了半天，最后答案只有两行？"因为推理块和答案分开处理，你看到的思考不一定被写进回答。
-
-## 关于重试
-
-MiniCode 没有自己实现重试逻辑。网络错误、限流、超时怎么处理，取决于 LangChain 的 provider 客户端。
-
-这意味着两件事。第一，偶发的连接失败可能直接表现为一次 turn 失败，而不是自动重试三次。第二，provider 自己的重试策略会生效，你可能在日志里看到重复请求。
-
-如果是网络环境问题，优先检查 `base_url` 和代理。第四篇说过，base URL 类变量会被 `.env` 加载器忽略，必须写在 shell 里。这也是为什么有些"配置明明写了却不生效"的问题，最后发现是加载器故意不认。
 
 ## 小结
 

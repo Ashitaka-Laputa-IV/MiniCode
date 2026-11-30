@@ -54,7 +54,7 @@ return SqliteSaver(conn)
 {"configurable": {"thread_id": thread_id}}
 ```
 
-同一个数据库可以有多个 thread，互不干扰。这就是第九篇开头说的"并行会话要分开"的机制来源。
+同一个数据库可以有多个 thread，互不干扰。这就是前面说的"并行会话要分开"的机制来源。
 
 两个 REPL 共用同一个库和同一个 thread 时会发生什么？两个进程都在读写同一份 checkpoint，轻则上下文互相覆盖，重则 SQLite 报 `database is locked`。所以并行时至少分开其中一个：不同 `--db` 最彻底，不同 `--thread` 最省事。
 
@@ -98,19 +98,9 @@ Command(resume={"decisions": [{"type": "approve"}]})
 
 它必须完成剩下的工作并写出正确内容。
 
-验证不只看文件。它用 `SqliteSaver.get_tuple` 确认 thread 存在，用 `SqliteSaver.list` 把持久化的 `channel_values` 和 `pending_writes` 合并起来检查消息数、`ToolMessage` 数、以及有没有重复的工具调用。
-
-为什么要合并？因为 LangGraph 存的是 channel 增量，不是每次一份完整快照。只看最新一条 tuple 可能漏掉更早的工具消息。这个细节在 `evals/README.md` 的恢复套件一节里有说明。
+验证不只看文件。它用 `SqliteSaver.get_tuple` 确认 thread 存在，用 `SqliteSaver.list` 合并 `channel_values` 与 `pending_writes`，检查消息数、`ToolMessage` 数、以及有没有重复的工具调用。为什么要合并，下一节讲。
 
 套件还有一个对照组：`disable_checkpoint=True`，同样两阶段，预期是无法恢复同一个 thread。对照组"按预期失败"才算通过。否则你没法区分"恢复成功"和"根本没用到 checkpoint"。
-
-## 为什么这层值得单独学
-
-因为它是 agent 和普通命令行工具的分水岭。
-
-普通工具跑完就结束。agent 可能跑到一半停下等人，等完继续；也可能跨小时做一件事，中途进程重启。没有状态持久化，这些都做不到。
-
-同时它也是风险来源。上下文里有什么，checkpoint 里就有什么；上下文里有密钥，checkpoint 里就有密钥。能力与责任在这里是同一件事。
 
 ## checkpoint 的形状
 
@@ -150,7 +140,7 @@ thread 是会话边界。换 thread 等于换一段独立的上下文，但共�
 
 **换路径**，也就是 `--db` 指到别处。旧库原地不动，你可以随时换回来。适合实验。
 
-迁移方面没有特别的工具。SQLite 文件可以在机器之间拷贝，但记住第九篇开头那句：它包含对话和工具输出。跨机器传输前先确认里面没有敏感内容。
+迁移方面没有特别的工具。SQLite 文件可以在机器之间拷贝，但它包含对话和工具输出，跨机器传输前先确认里面没有敏感内容。
 
 ## 恢复失败的常见原因
 
@@ -165,6 +155,14 @@ thread 是会话边界。换 thread 等于换一段独立的上下文，但共�
 **checkpoint 被禁用。** `disable_checkpoint=True` 时，`ask` 模式仍会用 `InMemorySaver` 支撑本轮中断，但进程一退出状态就没了，第二阶段只能从头开始。恢复评测的对照组正是靠这一点证明 checkpoint 的价值。
 
 **任务本身不幂等。** 如果第一阶段已经写了一半文件，第二阶段可能看到不一致的中间状态。恢复评测的 fixture 特意设计成一次写入，就是为了避开这个变量。
+
+## 为什么这层值得单独学
+
+因为它是 agent 和普通命令行工具的分水岭。
+
+普通工具跑完就结束。agent 可能跑到一半停下等人，等完继续；也可能跨小时做一件事，中途进程重启。没有状态持久化，这些都做不到。
+
+同时它也是风险来源。上下文里有什么，checkpoint 里就有什么；上下文里有密钥，checkpoint 里就有密钥。能力与责任在这里是同一件事。
 
 ## 小结
 

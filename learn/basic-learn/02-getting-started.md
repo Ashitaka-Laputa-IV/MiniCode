@@ -108,25 +108,11 @@ uv run minicode -i --thread work --db .minicode/work.sqlite
 
 还有一条容易忽略的规则：`/reset`、某一轮失败、以及 Ctrl-C 中断，都只清空当前 thread 的上下文，不会删除你工作区里的任何文件。删除的只是对话状态。
 
-## 排错表
-
-第一次运行失败的绝大多数情况是下面几种。
-
-| 现象 | 大概率原因 | 怎么办 |
-| --- | --- | --- |
-| 提示 provider API key 缺失或无效 | 没设 key，或 key 设在了被忽略的变量名上 | 检查 `.env` 或环境变量，确认变量名在 `ENV_ALLOWLIST` 里 |
-| 提示找不到模型 | `--model` 写错，或对应 provider 包没装 | 换回默认模型验证，再检查是否需要 `uv add` 对应集成包 |
-| 需要审批的动作直接被拒绝 | 当前不是 TTY，`ask` 模式自动拒绝 | 用 `--permission-mode yolo`，或把该命令加入 `--shell-allow-list` |
-| shell 命令语法报错 | 平台 shell 不同 | Windows 下是 `cmd.exe`，用 `%VAR%`；类 Unix 下是 POSIX sh，用 `$VAR` |
-| 交互模式报 `database is locked` | 多个 REPL 共用同一个数据库 | 换 `--db` 或 `--thread` |
-
-这张表不完整，但它覆盖了新手期九成的问题。遇到表外的情况，加 `--debug` 通常能看到更多信息。
-
 ## 一件必须提醒的事
 
 REPL 的 SQLite 数据库里存着对话和工具输出。也就是说，agent 读过的文件内容、跑过的命令结果，都可能在里面。`.minicode/` 和 `*.sqlite*` 已经在 `.gitignore` 里，但"没被追踪"不等于"不敏感"。
 
-尤其注意：如果你把 provider key 放进了工作区的 `.env`，而某次对话里 agent 读了 `.env`，那么 key 会作为工具结果进入对话，进而写进 checkpoint。分享或提交 `.minicode/` 之前，按凭据泄露处理。第五篇会再展开一次。
+尤其注意：如果你把 provider key 放进了工作区的 `.env`，而某次对话里 agent 读了 `.env`，那么 key 会作为工具结果进入对话，进而写进 checkpoint。分享或提交 `.minicode/` 之前，按凭据泄露处理。第四、第五篇会把这条路径讲完整。
 
 ## 跑通之后先做三件事
 
@@ -184,6 +170,20 @@ minicode> 好，现在只看 eval 相关的测试
 这也是 REPL 和单次任务的分工：一次性的、结果明确的活，用单次任务更干净；需要来回追问、逐步缩小范围的活，用 REPL。
 
 还有一个实用细节：REPL 的输入支持空行跳过，Ctrl-C 会中断当前轮并清空上下文，Ctrl-D（或 EOF）直接退出。误按 Ctrl-C 之后不要慌，重新描述任务就行。
+
+## 排错表
+
+第一次运行失败的绝大多数情况是下面几种。
+
+| 现象 | 大概率原因 | 怎么办 |
+| --- | --- | --- |
+| 提示 provider API key 缺失或无效 | 没设 key，或 key 设在了被忽略的变量名上 | 检查 `.env` 或环境变量，确认变量名在 `ENV_ALLOWLIST` 里 |
+| 提示找不到模型 | `--model` 写错，或对应 provider 包没装 | 换回默认模型验证，再检查是否需要 `uv add` 对应集成包 |
+| 需要审批的动作直接被拒绝 | 当前不是 TTY，`ask` 模式自动拒绝 | 用 `--permission-mode yolo`，或把该命令加入 `--shell-allow-list` |
+| shell 命令语法报错 | 平台 shell 不同 | Windows 下是 `cmd.exe`，用 `%VAR%`；类 Unix 下是 POSIX sh，用 `$VAR` |
+| 交互模式报 `database is locked` | 多个 REPL 共用同一个数据库 | 换 `--db` 或 `--thread` |
+
+这张表不完整，但它覆盖了新手期九成的问题。遇到表外的情况，加 `--debug` 通常能看到更多信息。
 
 ## 小结
 

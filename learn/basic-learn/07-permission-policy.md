@@ -105,7 +105,7 @@ uv run minicode --shell-allow-list all "run the migration"
 3. `ASK`。重定向让它失去 safe 资格，归为 mutating。
 4. `DENY`。hard deny-list，任何模式都一样。
 
-第 2 条最值得注意。它说明策略不拦读取，所以 `.env` 里的内容仍然可能被带进对话。这也是第五篇和第四篇反复提醒的那条路径。
+第 2 条最值得注意。它说明策略不拦读取，所以 `.env` 里的内容仍然可能被带进对话。这也是第四篇和第五篇反复提醒的那条路径。
 
 ## 为什么用文本分类而不是 AST
 
@@ -115,7 +115,7 @@ uv run minicode --shell-allow-list all "run the migration"
 
 这个选择的代价是两类错误都会出现。
 
-假阳性是"看起来危险所以要审批"，典型如 `find . -name "*.py" -delete` 或 `python -c "print(1)"`。它们在 `ask` 模式下都会落到 `ASK`，即使你的意图完全无害。还有一种反向的误判：`git log --oneline | head` 会被拆成两段分别判定，两段都是 safe，所以直接 `ALLOW`——你可能以为管道会被拦，其实不会。
+假阳性是"看起来危险所以要审批"，典型如 `find . -name "*.py" -delete` 或 `python -c "print(1)"`。它们在 `ask` 模式下都会落到 `ASK`，即使你的意图完全无害。还有一种反直觉的结果：`git log --oneline | head` 会被拆成两段分别判定，两段都是 safe，所以直接 `ALLOW`——你可能以为管道会被拦，其实不会。
 
 假阴性则更值得警惕：一条命令完全可能通过所有文本检查，却产生破坏性后果。比如一个自己写的脚本 `./cleanup.sh`，名字不在任何列表里，脚本内部却会删数据。文本分类看不到文件内容，在 `yolo` 下它会被直接放行。
 
