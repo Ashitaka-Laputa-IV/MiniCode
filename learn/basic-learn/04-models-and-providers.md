@@ -1,5 +1,7 @@
 # 第四篇：模型与 provider
 
+第 4 篇 / 共 10 篇 · 约 10 分钟 · [返回系列目录](01-what-is-minicode.md)
+
 这一篇解决三个问题：模型名从哪来，`opencode-go` 为什么特殊，以及 key 在这套系统里能到哪、不能到哪。
 
 第三篇里 `build_agent()` 拿到的 `model` 参数，看起来只是一个字符串。实际上它经历了两级解析，其中一级还会把字符串换成一个真正的模型对象。
@@ -105,6 +107,8 @@ uv run minicode --model opencode-go:deepseek-v4.1-flash "review this change"
 
 评测里能看到这个取舍的量化版本：不同 baseline 用同一个模型跑，token 和成本差别明显；同一个 baseline 换模型，通过率会变。`docs/results-2026-11-18.md` 里有当时的数字。
 
+一个粗略的对应关系：单文件修改、补测试、总结输出，快模型就够；跨文件重构、读长上下文、定位隐蔽 bug，值得上推理更强的模型；纯改名、跑格式化，用最便宜的即可。
+
 一个实用建议：先用默认模型把流程跑通，确认任务本身没问题，再换更强或更便宜的模型做对比。否则你分不清"任务太难"和"模型不行"。
 
 ## key 的日常管理
@@ -124,18 +128,6 @@ DEEPSEEK_API_KEY=sk-other uv run minicode "compare two approaches"
 ```
 
 团队协作时，`.env.example` 是唯一该提交的文件。真实 key 走各自的环境或密钥管理器。如果某次不小心把 key 提交了，换 key 比改历史更实际——历史可能已经被克隆、被缓存。
-
-## 模型输出的三种形态
-
-同一个模型可能返回三种东西，MiniCode 对它们的处理不一样。
-
-**普通文本。** 直接作为 AI 消息的内容，最终打印成回答。
-
-**工具调用。** 结构化的 `tool_calls`，由 harness 执行，结果作为 tool 消息回到对话。CLI 会把它们打印成 `->` 和 `<-`。
-
-**推理内容。** 有些模型会带 reasoning 或 thinking 块。`reasoning_text()` 会从 `content_blocks` 里提取，也兼容 `additional_kwargs.reasoning_content` 这种较老的形状。提取出来的内容只在 stderr 打印，不进入最终回答。
-
-这个分层解释了一个常见疑问："为什么模型说了半天，最后答案只有两行？"因为推理块和答案分开处理，你看到的思考不一定被写进回答。
 
 ## 小结
 

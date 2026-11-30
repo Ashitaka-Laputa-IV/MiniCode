@@ -1,5 +1,7 @@
 # 第七篇：权限策略
 
+第 7 篇 / 共 10 篇 · 约 10 分钟 · [返回系列目录](01-what-is-minicode.md)
+
 前两篇反复提到"策略会拦"。这一篇把策略本身讲清楚：三种模式分别意味着什么，一条命令按什么顺序被判定，以及 `--shell-allow-list` 的边界在哪。
 
 读完的目标很具体：给你一条命令和一种模式，你能说出结果是 `ALLOW`、`ASK` 还是 `DENY`。
@@ -87,26 +89,6 @@ uv run minicode --shell-allow-list all "run the migration"
 
 但它是**尽力而为**的文本匹配，不是完整 shell 解析器，也不是 sandbox。这句话在 `docs/permissions.md` 和 `SECURITY.md` 里都写了，值得当成红线记着。
 
-## 猜一猜
-
-给四条命令，先自己判断，再看答案。假设模式是 `ask`。
-
-```text
-1. git status
-2. cat .env
-3. echo hi > out.txt
-4. rm -rf /
-```
-
-答案：
-
-1. `ALLOW`。safe 前缀，没有元字符。
-2. `ALLOW`。`cat` 是 safe 前缀，读取本身不受门控。
-3. `ASK`。重定向让它失去 safe 资格，归为 mutating。
-4. `DENY`。hard deny-list，任何模式都一样。
-
-第 2 条最值得注意。它说明策略不拦读取，所以 `.env` 里的内容仍然可能被带进对话。这也是第四篇和第五篇反复提醒的那条路径。
-
 ## 为什么用文本分类而不是 AST
 
 严格的 shell 解析需要处理变量展开、引号、子 shell、环境赋值，复杂度接近重写一个 shell。而且解析得再准，也只能回答"这条命令字面在做什么"，回答不了"它的副作用是什么"。
@@ -142,6 +124,26 @@ uv run minicode --shell-allow-list all "run the migration"
 **第二，别加解释器。** `python`、`node`、`bash`、`sh`、`powershell` 一旦进 allow-list，后面接什么都能跑。这等于把策略废掉一半。
 
 **第三，宁可加长，不要加短。** `git status`、`git diff` 是 safe 里已有的；如果你要加 `git commit`，加完整前缀比加 `git` 安全得多。
+
+## 猜一猜
+
+给四条命令，先自己判断，再看答案。假设模式是 `ask`。
+
+```text
+1. git status
+2. cat .env
+3. echo hi > out.txt
+4. rm -rf /
+```
+
+答案：
+
+1. `ALLOW`。safe 前缀，没有元字符。
+2. `ALLOW`。`cat` 是 safe 前缀，读取本身不受门控。
+3. `ASK`。重定向让它失去 safe 资格，归为 mutating。
+4. `DENY`。hard deny-list，任何模式都一样。
+
+第 2 条最值得注意。它说明策略不拦读取，所以 `.env` 里的内容仍然可能被带进对话。这也是第四篇和第五篇反复提醒的那条路径。
 
 ## 小结
 

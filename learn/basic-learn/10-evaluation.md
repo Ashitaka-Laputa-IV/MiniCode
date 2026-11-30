@@ -1,5 +1,7 @@
 # 第十篇：评测体系
 
+第 10 篇 / 共 10 篇 · 约 10 分钟 · [返回系列目录](01-what-is-minicode.md)
+
 最后一篇讲质量保障。前面九篇都在说"它怎么工作"，这一篇说"你怎么知道它还能工作"。
 
 对 agent 项目来说，这件事比通常的软件项目更难。输出不是确定的，同一个任务跑两次结果可能不同；模型还会变。所以评测设计得好不好，直接决定你是在改进系统，还是在猜。
@@ -81,6 +83,16 @@ flowchart TD
 
 `avg_approvals` 和 `avg_blocked` 只对写了 trace 的 baseline 有值，`bare` 这类没有 trace 的会是 `null`。看到 `null` 不要当成零。
 
+## 成本从哪里来
+
+跑一轮评测的钱主要花在四件事上：任务数量、baseline 数量、运行次数、单个任务的上下文长度。
+
+`--baseline all` 是 `full` + `bare`，两个 baseline。`matrix` 是六项。`--runs N` 再把每个任务重复 N 次。三个乘起来很容易从几美分变成几美元。
+
+控制成本的顺序：先用 `--task` 跑单个任务验证 fixture，再用 `--baseline full` 跑全套，最后才考虑 matrix 和 pass@k。不要一上来就跑矩阵。
+
+另外注意 `evals/results/` 被 git 忽略。报告是本地产物，需要长期保存就上传成 release asset，仓库里只留结论文档。
+
 ## 退出码的坑
 
 `eval` 的退出码有几条不那么直觉的规则。
@@ -112,16 +124,6 @@ flowchart TD
 **先单跑再加套件。** `--task <id>` 跑通一次，再放进 `evals/suites/smoke.toml` 或 `evals/suites/heldout.toml`。否则一个坏任务会污染整轮结果。
 
 **heldout 加完就别调了。** heldout 的意义是"没被优化过"。如果每次改提示词都对着它调，它很快退化成第二个 smoke。
-
-## 成本从哪里来
-
-跑一轮评测的钱主要花在四件事上：任务数量、baseline 数量、运行次数、单个任务的上下文长度。
-
-`--baseline all` 是 `full` + `bare`，两个 baseline。`matrix` 是六项。`--runs N` 再把每个任务重复 N 次。三个乘起来很容易从几美分变成几美元。
-
-控制成本的顺序：先用 `--task` 跑单个任务验证 fixture，再用 `--baseline full` 跑全套，最后才考虑 matrix 和 pass@k。不要一上来就跑矩阵。
-
-另外注意 `evals/results/` 被 git 忽略。报告是本地产物，需要长期保存就上传成 release asset，仓库里只留结论文档。
 
 ## 读一份报告的例子
 

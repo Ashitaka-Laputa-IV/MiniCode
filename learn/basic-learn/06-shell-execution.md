@@ -1,5 +1,7 @@
 # 第六篇：shell 执行与环境过滤
 
+第 6 篇 / 共 10 篇 · 约 10 分钟 · [返回系列目录](01-what-is-minicode.md)
+
 文件工具只能做四件事。真正让 agent 能做工程任务的，是 shell。
 
 这一篇跟一条命令走一遍：从模型决定"我要跑这个"到结果回到对话里，中间隔了几层，每层各管什么。重点是环境过滤，因为它决定了"为什么你的 key 不会出现在 `env` 里"。
@@ -109,11 +111,9 @@ flowchart LR
 
 ## 哪些命令默认要审批
 
-一个容易让人意外的细节：`python`、`node`、`bash`、`powershell` 这些解释器在 `MUTATING_COMMANDS` 里。也就是说，在 `ask` 模式下跑 `python anything.py` 需要审批，因为解释器可以执行任意代码。
+一个容易让人意外的细节：`python`、`node`、`bash`、`powershell` 这些解释器在 `MUTATING_COMMANDS` 里，`uv run pytest` 也不在 safe 前缀里，所以 `ask` 模式下它们默认都要审批。
 
-`uv run pytest` 也一样：它不在 safe 前缀里，所以默认落到 `ASK`。`python` 更直接，它本身就在 `MUTATING_COMMANDS` 里，所以 `python script.py` 会被归为变更类。第七篇会讲怎么用 allow-list 放行这类命令。
-
-这不是过度谨慎，而是分类上的诚实：策略只能看文本，看不懂 `python -c "..."` 里那坨字符串到底做什么。既然看不懂，就按"可能改变系统"处理。
+这不是过度谨慎，而是分类上的诚实：策略只能看文本，看不懂 `python -c "..."` 里那坨字符串到底做什么。既然看不懂，就按"可能改变系统"处理。怎么用 allow-list 放行，第七篇讲。
 
 ## 结果、退出码与超时
 

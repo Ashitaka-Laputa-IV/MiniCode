@@ -1,5 +1,7 @@
 # 第九篇：状态、checkpoint 与恢复
 
+第 9 篇 / 共 10 篇 · 约 10 分钟 · [返回系列目录](01-what-is-minicode.md)
+
 前八篇讲的是"一次 turn 怎么跑"。这一篇讲"turn 与 turn 之间靠什么连着"。
 
 答案是一个 checkpointer：一个能存住图状态的组件。它平时不出声，但 `--thread`、`/reset`、审批恢复、评测里的两阶段恢复都靠它。
@@ -46,6 +48,14 @@ return SqliteSaver(conn)
 
 `check_same_thread=False` 是必须的，因为连接会被不同线程用到。agent 结束时要记得关连接，`close_checkpointer()` 在 `main()` 的 `finally` 里做这件事。
 
+## 数据库里有什么
+
+对话消息、工具调用参数、工具结果、图的 channel 状态。
+
+也就是说，agent 读过的文件内容、跑过的命令输出，都可能在里面。这不是抽象风险：如果某次对话里 agent 读了 `.env`，key 就在里面。
+
+所以 `.minicode/` 和 `*.sqlite*` 在 `.gitignore` 里，但"没被追踪"只是最低要求。真正要记住的是：这个文件按敏感数据对待。分享、备份、上传之前先想一下里面有什么。
+
 ## thread：同一份数据库里的多条会话
 
 `--thread` 是会话标识，默认 `default`。它被塞进 config：
@@ -71,16 +81,6 @@ checkpointer.delete_thread(thread_id)
 这个区分很重要。新手常以为 `/reset` 会撤销 agent 之前的修改，其实不会。要撤销改动，用 git；`/reset` 只清对话。
 
 失败和 Ctrl-C 也走同一个函数。原因第八篇讲过：半完成状态比空白状态更危险。
-
-## 数据库里有什么
-
-对话消息、工具调用参数、工具结果、图的 channel 状态。
-
-也就是说，agent 读过的文件内容、跑过的命令输出，都可能在里面。这不是抽象风险：如果某次对话里 agent 读了 `.env`，key 就在里面。
-
-所以 `.minicode/` 和 `*.sqlite*` 在 `.gitignore` 里，但"没被追踪"只是最低要求。真正要记住的是：这个文件按敏感数据对待。分享、备份、上传之前先想一下里面有什么。
-
-需要清理时，删库或用 `/reset` 都行。删库会丢掉所有 thread。
 
 ## 恢复评测：证明 checkpoint 真的有用
 
