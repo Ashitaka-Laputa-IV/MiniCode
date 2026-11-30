@@ -106,6 +106,11 @@ set "BOT_SCRIPT=C:\Users\Ashit\.config\ashitaka-bot\bot.py"
 - `$BOT pr create` 默认 `--base dev`，`--head` 默认当前分支；会拒绝从 `dev`/`main`/`master` 发起，也拒绝 `head == base`。
 - 不要在 `dev`、`main` 上直接提交。另起 `feat/...`、`fix/...` 等分支，PR 基分支为 `dev`。
 
+## learn 分支：独立分叉
+
+- `learn` 基于 `main` 创建，作为独立分叉维护：**不合入 `dev`**。
+- 不要给 `learn` 套用默认的「从 `dev` 切出、PR 回 `dev`」流程；是否合并、合并到哪个分支由号主单独决定。
+
 ## 审阅与合并身份：必须使用号主
 
 提交、推送和创建 PR 使用 `Ashitaka-Bot`；但审阅和合并属于号主操作：
