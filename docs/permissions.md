@@ -166,6 +166,19 @@ HITL 只决定“要不要停下来问人”，不替代最终执行检查。即
 - 如果新工具直接调用 `LocalShellBackend`、`subprocess`、`pathlib` 或第三方 SDK，
   它可能完全绕过 MiniCode 的 policy。
 
+## 项目级 agents 与 skills
+
+`.agents/skills` 和 `.agents/agents` 只是提示词和子代理配置的来源，不改变执行
+边界：
+
+- 技能加载后，模型仍然用 `read_file` 读取内容；技能脚本仍然走 `execute`。
+- 自定义子代理继承主代理的 backend、`Policy` 和 `interrupt_on`，因此在
+  `read-only` 下不能写文件，在 `ask` 下仍会触发审批。
+- `skills` 里的 `allowed-tools` 是说明字段，不是 allow-list，不会放宽
+  `Policy`。
+- `.agents` 内容会进入模型上下文，应按可信代码处理；详见
+  [`agents-and-skills.md`](agents-and-skills.md) 和 [`SECURITY.md`](../SECURITY.md)。
+
 ## Shell 环境过滤
 
 shell 命令只继承 `SHELL_ENV_ALLOWLIST` 中的变量，包括常见的 OS/PATH/temp

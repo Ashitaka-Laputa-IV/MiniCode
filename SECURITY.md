@@ -74,7 +74,8 @@ main threats are:
 
 - a malicious or compromised repository containing instructions or code that
   induce unsafe tool calls
-- prompt injection through files, tool output, or repository content
+- prompt injection through files, tool output, repository content, or
+  project-level `.agents/skills` and `.agents/agents` files
 - a model that chooses a destructive or incorrect command
 - accidental disclosure of secrets in the workspace
 - a compromised dependency or provider integration
@@ -94,6 +95,9 @@ by `SHELL_ENV_ALLOWLIST`; that allow-list only filters the shell environment.
 - a shell command allow-list, including `recommended` and `all`
 - filtered shell environment that does not inherit provider keys
 - `.env` loading limited to `MINICODE_MODEL` and known provider keys
+- opt-out flags for project-level agents and skills (`--no-agents`,
+  `--no-skills`); loaded agents and skills still go through the same policy and
+  HITL gates
 - evaluation verification uses a filtered environment and keeps hidden tests
   outside the agent workspace
 - MiniCode does not automatically commit, push, review, or merge; any such action

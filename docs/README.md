@@ -9,6 +9,7 @@
 | --- | --- |
 | MiniCode 由哪些部分组成？一次任务怎么走完？ | [架构](architecture.md) |
 | 三种权限模式分别允许什么？为什么命令会被拒绝？ | [权限与新增工具](permissions.md) |
+| 怎么给 MiniCode 加项目级技能或自定义子代理？ | [Agents 与 Skills](agents-and-skills.md) |
 | 新增一个会写文件或执行命令的工具，要改哪里？ | [权限与新增工具](permissions.md) |
 | 我要报告安全问题，或者部署到不可信代码上 | [SECURITY.md](../SECURITY.md) |
 | 我想跑评测或新增评测任务 | [evals/README.md](../evals/README.md) |
@@ -23,6 +24,8 @@
   评测链路、代码地图和扩展点。
 - [权限与新增工具](permissions.md)：`read-only` / `ask` / `yolo` 的决策顺序、
   HITL、allow-list、执行边界，以及新增工具接入清单。
+- [Agents 与 Skills](agents-and-skills.md)：`.agents/skills` 和
+  `.agents/agents` 的目录约定、frontmatter 字段、关闭开关和安全边界。
 - [SECURITY.md](../SECURITY.md)：威胁模型、已有防护、已知限制和漏洞报告方式。
 - [README.zh-CN.md](../README.zh-CN.md)：安装、使用、REPL、评测和开发检查。
 - [evals/README.md](../evals/README.md)：任务格式、运行方式和评测隔离边界。

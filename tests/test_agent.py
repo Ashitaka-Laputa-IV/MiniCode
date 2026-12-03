@@ -395,3 +395,199 @@ def test_build_agent_prompt_matches_permission_mode(
     assert mode_hint(mode) in prompt
     assert "{guidance}" not in prompt
     assert "run without confirmation" not in prompt
+
+
+def test_build_agent_loads_project_agents_and_skills(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    captured: dict = {}
+
+    def fake_create(**kwargs):
+        captured.update(kwargs)
+        return object()
+
+    monkeypatch.setattr("minicode.agent.create_deep_agent", fake_create)
+    (tmp_path / ".agents" / "skills" / "demo").mkdir(parents=True)
+    agents = tmp_path / ".agents" / "agents"
+    agents.mkdir(parents=True)
+    (agents / "reviewer.md").write_text(
+        "---\nname: reviewer\ndescription: Review changes\n---\nReview only.\n",
+        encoding="utf-8",
+    )
+
+    build_agent(root=tmp_path, permission_mode="yolo")
+
+    assert captured["skills"] == ["/.agents/skills/"]
+    assert captured["subagents"] == [
+        {
+            "name": "reviewer",
+            "description": "Review changes",
+            "system_prompt": "Review only.",
+            "skills": ["/.agents/skills/"],
+        }
+    ]
+
+
+def test_build_agent_can_disable_project_agents_and_skills(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    captured: dict = {}
+
+    def fake_create(**kwargs):
+        captured.update(kwargs)
+        return object()
+
+    monkeypatch.setattr("minicode.agent.create_deep_agent", fake_create)
+    (tmp_path / ".agents" / "skills" / "demo").mkdir(parents=True)
+    agents = tmp_path / ".agents" / "agents"
+    agents.mkdir(parents=True)
+    (agents / "reviewer.md").write_text(
+        "---\nname: reviewer\ndescription: Review changes\n---\n",
+        encoding="utf-8",
+    )
+
+    build_agent(root=tmp_path, permission_mode="yolo", load_agents=False, load_skills=False)
+
+    assert captured["skills"] is None
+    assert captured["subagents"] is None
+
+
+def test_build_agent_no_subagents_skips_custom_agents(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    captured: dict = {}
+
+    def fake_create(**kwargs):
+        captured.update(kwargs)
+        return object()
+
+    monkeypatch.setattr("minicode.agent.create_deep_agent", fake_create)
+    agents = tmp_path / ".agents" / "agents"
+    agents.mkdir(parents=True)
+    (agents / "reviewer.md").write_text(
+        "---\nname: reviewer\ndescription: Review changes\n---\n",
+        encoding="utf-8",
+    )
+
+    build_agent(root=tmp_path, permission_mode="yolo", subagents=False)
+
+    assert captured["subagents"] is None
+    assert isinstance(captured["middleware"][0], NoSubagentsMiddleware)
+
+
+def test_build_agent_resolves_custom_agent_model(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    captured: dict = {}
+
+    def fake_create(**kwargs):
+        captured.update(kwargs)
+        return object()
+
+    monkeypatch.setattr("minicode.agent.create_deep_agent", fake_create)
+    monkeypatch.setenv("OPENCODE_GO_API_KEY", "oc-test-key")
+    agents = tmp_path / ".agents" / "agents"
+    agents.mkdir(parents=True)
+    (agents / "reviewer.md").write_text(
+        "---\n"
+        "name: reviewer\n"
+        "description: Review changes\n"
+        "model: opencode-go:deepseek-v4.1-flash\n"
+        "---\n",
+        encoding="utf-8",
+    )
+
+    build_agent(root=tmp_path, permission_mode="yolo")
+
+    [spec] = captured["subagents"]
+    assert isinstance(spec["model"], ChatOpenAI)
+    assert spec["model"].model_name == "deepseek-v4.1-flash"
+
+
+def test_build_agent_loads_project_skill_into_prompt(tmp_path: Path) -> None:
+    skill = tmp_path / ".agents" / "skills" / "demo"
+    skill.mkdir(parents=True)
+    (skill / "SKILL.md").write_text(
+        "---\nname: demo\ndescription: Demo skill for integration tests.\n---\nUse the demo.\n",
+        encoding="utf-8",
+    )
+
+    class PromptModel(BaseChatModel):
+        seen: list[list[BaseMessage]] = []
+
+        @property
+        def _llm_type(self) -> str:
+            return "prompt-model"
+
+        def bind_tools(self, tools: Any, **kwargs: Any) -> "PromptModel":
+            return self
+
+        def _generate(
+            self,
+            messages: list[BaseMessage],
+            stop: list[str] | None = None,
+            run_manager: Any = None,
+            **kwargs: Any,
+        ) -> ChatResult:
+            self.seen.append(messages)
+            return ChatResult(generations=[ChatGeneration(message=AIMessage(content="done"))])
+
+    model = PromptModel()
+    agent = build_agent(model=model, root=tmp_path, permission_mode="yolo")
+
+    result = agent.invoke({"messages": [{"role": "user", "content": "hi"}]})
+
+    assert result["messages"][-1].content == "done"
+    system = next(message for message in model.seen[0] if message.type == "system")
+    assert "Demo skill for integration tests." in str(system.content)
+
+
+def test_custom_subagent_is_callable_through_task_tool(tmp_path: Path) -> None:
+    agents = tmp_path / ".agents" / "agents"
+    agents.mkdir(parents=True)
+    (agents / "reviewer.md").write_text(
+        "---\nname: reviewer\ndescription: Review changes\n---\nReturn a short review.\n",
+        encoding="utf-8",
+    )
+
+    class TaskModel(BaseChatModel):
+        calls: int = 0
+
+        @property
+        def _llm_type(self) -> str:
+            return "custom-task-model"
+
+        def bind_tools(self, tools: Any, **kwargs: Any) -> "TaskModel":
+            return self
+
+        def _generate(
+            self,
+            messages: list[BaseMessage],
+            stop: list[str] | None = None,
+            run_manager: Any = None,
+            **kwargs: Any,
+        ) -> ChatResult:
+            self.calls += 1
+            if self.calls == 1:
+                message = AIMessage(
+                    content="",
+                    tool_calls=[
+                        {
+                            "name": "task",
+                            "args": {"description": "review this", "subagent_type": "reviewer"},
+                            "id": "call-reviewer",
+                        }
+                    ],
+                )
+            elif self.calls == 2:
+                message = AIMessage(content="review done")
+            else:
+                message = AIMessage(content="done")
+            return ChatResult(generations=[ChatGeneration(message=message)])
+
+    agent = build_agent(model=TaskModel(), root=tmp_path, permission_mode="yolo")
+    result = agent.invoke({"messages": [{"role": "user", "content": "review"}]})
+
+    tool_messages = [message for message in result["messages"] if isinstance(message, ToolMessage)]
+    assert any("review done" in str(message.content) for message in tool_messages)
+    assert result["messages"][-1].content == "done"

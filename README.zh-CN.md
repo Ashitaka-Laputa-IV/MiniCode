@@ -99,6 +99,20 @@ uv run minicode --model opencode-go:deepseek-v4.1-flash "review this change"
 `thinking` 块打印到 stderr。stdout 仍然只包含最终回答。用 `--no-thinking`
 关闭。
 
+## 项目级 agents 与 skills
+
+MiniCode 默认加载 workspace 里两个可选目录：
+
+- `.agents/skills/<name>/SKILL.md`：通过 Deep Agents 的 `SkillsMiddleware`
+  暴露技能。模型先看到名称和描述，任务匹配后再读取完整文件。
+- `.agents/agents/<name>.md`：定义 `task` 工具可调用的自定义子代理。Markdown
+  正文是子代理提示词，frontmatter 支持 `name`、`description`、`model` 和
+  `skills`。
+
+两个目录都不存在时不会增加 middleware。加载后仍共用当前权限模式、HITL 审批和
+`PolicyShellBackend`。用 `--no-skills` / `--no-agents` 关闭。文件格式、覆盖
+顺序和安全边界见 [Agents 与 Skills](docs/agents-and-skills.md)。
+
 ## 任务评测
 
 `smoke` 套件包含 20 个离线 fixture 任务：bug 修复、补测试、重构、跨文件修改和

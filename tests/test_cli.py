@@ -217,10 +217,18 @@ def test_parser_defaults(monkeypatch: pytest.MonkeyPatch) -> None:
     assert args.show_thinking is True
     assert args.permission_mode is PermissionMode.ASK
     assert args.shell_allow_list is None
+    assert args.load_agents is True
+    assert args.load_skills is True
 
 
 def test_parser_no_thinking() -> None:
     assert build_parser().parse_args(["--no-thinking"]).show_thinking is False
+
+
+def test_parser_project_loading_flags() -> None:
+    args = build_parser().parse_args(["--no-agents", "--no-skills"])
+    assert args.load_agents is False
+    assert args.load_skills is False
 
 
 def test_parser_permission_options() -> None:
@@ -537,6 +545,24 @@ def test_main_passes_sqlite_options(monkeypatch: pytest.MonkeyPatch) -> None:
     assert captured["build"]["checkpoint"] is True
     assert captured["show_thinking"] is True
     assert captured["config"] == {"configurable": {"thread_id": "work"}}
+
+
+def test_main_passes_project_loading_flags(monkeypatch: pytest.MonkeyPatch) -> None:
+    captured: dict = {}
+
+    def fake_build_agent(**kwargs):
+        captured["build"] = kwargs
+        return object()
+
+    def fake_loop(agent, progress, output, config, debug, show_thinking=True):
+        return 0
+
+    monkeypatch.setattr("minicode.cli.build_agent", fake_build_agent)
+    monkeypatch.setattr("minicode.cli.interactive_loop", fake_loop)
+
+    assert main(["-i", "--no-agents", "--no-skills"]) == 0
+    assert captured["build"]["load_agents"] is False
+    assert captured["build"]["load_skills"] is False
 
 
 def test_main_requires_prompt_when_not_tty(monkeypatch: pytest.MonkeyPatch) -> None:
