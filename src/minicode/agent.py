@@ -18,6 +18,7 @@ from pydantic import SecretStr
 from .backends import PolicyShellBackend, TraceSink
 from .middleware import NoSubagentsMiddleware
 from .policy import PermissionMode, Policy
+from .project import discover_skill_sources, load_project_subagents
 
 if TYPE_CHECKING:
     from langgraph.graph.state import CompiledStateGraph
@@ -202,9 +203,15 @@ def build_agent(
     permission_mode: str | PermissionMode = PermissionMode.ASK,
     shell_allow_list: str | list[str] | None = None,
     subagents: bool = True,
+    load_agents: bool = True,
+    load_skills: bool = True,
     trace_sink: TraceSink | None = None,
 ) -> "CompiledStateGraph":
     """Build the minimal Deep Agents coding harness for one workspace.
+
+    Project-level ``.agents/skills`` and ``.agents/agents`` are loaded by
+    default. Set ``load_skills`` or ``load_agents`` to ``False`` to skip them;
+    setting ``subagents`` to ``False`` also disables custom subagents.
 
     When ``checkpoint`` is enabled, the caller owns the SQLite connection;
     close it with :func:`close_checkpointer` when the agent is no longer used.
@@ -213,6 +220,15 @@ def build_agent(
     model_name = model if isinstance(model, BaseChatModel) else resolve_chat_model(model)
     mode = PermissionMode.parse(permission_mode)
     policy = Policy(mode, allow_commands=shell_allow_list)
+
+    skill_sources = discover_skill_sources(root_path) if load_skills else []
+    custom_subagents = load_project_subagents(root_path) if load_agents and subagents else []
+    for spec in custom_subagents:
+        agent_model = spec.get("model")
+        if isinstance(agent_model, str):
+            spec["model"] = resolve_chat_model(agent_model)
+        if skill_sources:
+            spec.setdefault("skills", list(skill_sources))
 
     backend = PolicyShellBackend(
         root_dir=root_path,
@@ -261,6 +277,8 @@ def build_agent(
             debug=debug,
             name="minicode",
             checkpointer=checkpointer,
+            skills=skill_sources or None,
+            subagents=custom_subagents or None,
             middleware=[] if subagents else [NoSubagentsMiddleware()],
         )
     except Exception:

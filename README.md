@@ -104,6 +104,22 @@ When the selected model emits reasoning, MiniCode prints it to stderr as a dim
 `thinking` block before tool calls and the final answer. stdout still contains
 only the final answer. Use `--no-thinking` to suppress it.
 
+## Project agents and skills
+
+MiniCode loads two optional project-level capabilities from the workspace:
+
+- `.agents/skills/<name>/SKILL.md` exposes skills through Deep Agents'
+  `SkillsMiddleware`. The model sees each skill's name and description first,
+  then reads the full file when the task matches.
+- `.agents/agents/<name>.md` defines custom subagents for the `task` tool. The
+  Markdown body becomes the subagent prompt; frontmatter supports `name`,
+  `description`, `model`, and `skills`.
+
+Both directories are optional and share the active permission policy, HITL
+approval, and `PolicyShellBackend`. Disable them with `--no-skills` or
+`--no-agents`. See [Agents and skills](docs/agents-and-skills.md) for the file
+format, precedence rules, and security notes.
+
 ## Task evals
 
 The `smoke` suite contains 20 offline fixture tasks: bug fixes, test additions,

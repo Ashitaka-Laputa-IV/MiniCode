@@ -30,10 +30,11 @@ flowchart LR
 
 关键点：
 
-- `build_agent()` 是唯一的装配点：模型、workspace、权限模式、backend 和
-  checkpointer 都在这里接线。
+- `build_agent()` 是唯一的装配点：模型、workspace、权限模式、backend、
+  checkpointer，以及项目级 `.agents/agents` / `.agents/skills` 都在这里接线。
 - Deep Agents 负责图结构、规划、子代理和工具选择；MiniCode 不自己实现 agent
-  loop。
+  loop。项目级技能通过 `SkillsMiddleware` 注入，自定义子代理通过
+  `SubAgentMiddleware` 暴露为 `task` 类型。
 - 文件写入、删除和 shell 执行最终都落到 `PolicyShellBackend`。它是策略执行
   边界，不是提示词层面的建议。
 - 模型 provider 只看到对话和工具结果；provider key 不进入 agent 的 shell 环境。
@@ -191,6 +192,7 @@ held-out 套件在 `evals/suites/heldout.toml`，与 smoke 完全分离（20 个
 | --- | --- |
 | `src/minicode/cli.py` | 参数解析、单次任务/REPL、HITL 交互、stdout/stderr 输出 |
 | `src/minicode/agent.py` | `build_agent()`、系统提示词、checkpointer 生命周期 |
+| `src/minicode/project.py` | 发现 `.agents/skills`、解析 `.agents/agents/*.md` |
 | `src/minicode/policy.py` | `PermissionMode`、命令分类、allow-list、hard deny-list |
 | `src/minicode/backends.py` | `PolicyShellBackend`：把策略落到文件/shell 操作 |
 | `src/minicode/evals/` | fixture 评测、worker、verify、报告和退出码 |
@@ -203,6 +205,10 @@ held-out 套件在 `evals/suites/heldout.toml`，与 smoke 完全分离（20 个
 - **新增工具**：先读 [`permissions.md`](permissions.md) 的接入清单。工具如果
   写文件或执行命令，必须经过 policy-aware backend，并在 `ask` 模式下注册
   `interrupt_on`。
+- **新增项目级技能或子代理**：在 workspace 的 `.agents/skills/` 放
+  `SKILL.md`，或在 `.agents/agents/` 放带 frontmatter 的 Markdown；格式和
+  安全边界见 [`agents-and-skills.md`](agents-and-skills.md)。新的发现来源改
+  [`project.py`](../src/minicode/project.py)，不要在工具层绕过 policy。
 - **新增模型**：通过 `--model` / `MINICODE_MODEL` 或 `build_agent(model=...)`
   接入；provider key 的处理要遵守 `.env` 白名单和 shell 环境过滤。
 - **新增 backend**：保留 `Policy.evaluate_command()` 和文件写入拒绝的语义，

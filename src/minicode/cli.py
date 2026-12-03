@@ -354,6 +354,18 @@ def build_parser() -> argparse.ArgumentParser:
         help=("comma-separated shell command prefixes to auto-approve, or 'recommended' / 'all'"),
     )
     parser.add_argument(
+        "--no-agents",
+        dest="load_agents",
+        action="store_false",
+        help="do not load custom subagents from <root>/.agents/agents",
+    )
+    parser.add_argument(
+        "--no-skills",
+        dest="load_skills",
+        action="store_false",
+        help="do not load skills from <root>/.agents/skills",
+    )
+    parser.add_argument(
         "--no-thinking",
         dest="show_thinking",
         action="store_false",
@@ -425,6 +437,8 @@ def main(argv: list[str] | None = None) -> int:
             db_path=args.db,
             permission_mode=args.permission_mode,
             shell_allow_list=args.shell_allow_list,
+            load_agents=args.load_agents,
+            load_skills=args.load_skills,
         )
         config = make_config(thread_id)
 
